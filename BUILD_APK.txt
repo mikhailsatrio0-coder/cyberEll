@@ -1,0 +1,8 @@
+# Build steps (local) - execute manually
+# 1. Ensure Node.js, npm, Java JDK, Android SDK are installed.
+# 2. From project root:
+#    npm install -g @capacitor/cli
+#    npx cap init
+#    npx cap add android
+#    npx cap copy
+#    Open android project in Android Studio and build APK.

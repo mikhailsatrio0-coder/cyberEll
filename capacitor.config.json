@@ -1,0 +1,6 @@
+{
+  "appId": "com.cyberell.app",
+  "appName": "cyberELL",
+  "webDir": "frontend",
+  "bundledWebRuntime": false
+}

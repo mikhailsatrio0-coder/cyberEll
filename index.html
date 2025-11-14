@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>cyberELL — IP Tracker</title>
+  <meta name="description" content="IP Tracker Cyberpunk — Frontend" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    /* Minimal inline CSS (same as earlier) */
+    :root{--bg1:#05060a;--bg2:#081226;--neon1:#ff2d95;--neon2:#6ee7b7;--neon3:#60a5fa;--muted:#9fb0c6}
+    html,body{height:100%;margin:0;background:radial-gradient(800px 400px at 10% 10%, rgba(96,165,250,0.04), transparent), linear-gradient(180deg,var(--bg1),var(--bg2));color:#e7f2ff;font-family:Inter,system-ui,Arial}
+    .app{max-width:1200px;margin:28px auto;padding:20px;display:grid;grid-template-columns:1fr 420px;gap:18px}
+    .card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));border-radius:14px;padding:18px;border:1px solid rgba(255,255,255,0.04);box-shadow:0 12px 40px rgba(2,6,23,0.7)}
+    .logoBox{width:64px;height:64px;border-radius:12px;background:linear-gradient(135deg,var(--neon2),var(--neon3));display:flex;align-items:center;justify-content:center;color:#041023;font-weight:800}
+    .muted{color:var(--muted)}
+    #map{height:360px;border-radius:10px;border:1px solid rgba(255,255,255,0.02);overflow:hidden}
+    input,textarea,button{font-family:inherit}
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="left card">
+      <header style="display:flex;gap:12px;align-items:center">
+        <div class="logoBox"><img src="assets/logo.png" alt="cyberELL" style="width:56px;height:56px;border-radius:10px;object-fit:cover"/></div>
+        <div>
+          <h1 style="margin:0">cyberELL — IP Tracker</h1>
+          <p class="muted" style="margin:4px 0 0">Frontend terintegrasi dengan backend AI proxy</p>
+        </div>
+      </header>
+
+      <section style="margin-top:12px">
+        <div style="display:flex;gap:8px">
+          <button id="btnMyIp">Get My IP</button>
+          <input id="ipInput" type="text" placeholder="Masukkan IP" style="flex:1;padding:8px;border-radius:6px" />
+          <button id="btnLookup">Lookup</button>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
+          <div>
+            <h3>Hasil</h3>
+            <div id="result" style="background:#071226;padding:10px;border-radius:8px;color:#dff6ff">Belum ada data.</div>
+          </div>
+          <div>
+            <h3>Detail</h3>
+            <div id="extra" style="background:#071226;padding:10px;border-radius:8px;color:#9fb0c6">—</div>
+          </div>
+        </div>
+
+        <div style="margin-top:12px">
+          <h3>Peta</h3>
+          <div id="map"></div>
+        </div>
+      </section>
+
+      <section style="margin-top:12px">
+        <h3>Cara penggunaan</h3>
+        <ol class="muted">
+          <li>Login di overlay (demo). Setelah login, gunakan fitur Get My IP atau masukkan IP lalu klik Lookup.</li>
+          <li>Gunakan panel kanan untuk menambahkan Google Maps API key jika perlu.</li>
+        </ol>
+      </section>
+
+    </div>
+
+    <aside class="right card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div>
+          <div class="muted">Perusahaan</div>
+          <div id="companyName" contenteditable>cyberELL</div>
+        </div>
+        <div>
+          <div class="muted">Login: <span id="who">-</span></div>
+          <button id="logoutBtn">Logout</button>
+        </div>
+      </div>
+
+      <hr style="margin:12px 0;border-top:1px solid rgba(255,255,255,0.03)" />
+
+      <h3>Audio Player</h3>
+      <audio id="audio" controls style="width:100%"></audio>
+      <input id="audioFile" type="file" accept="audio/*" />
+      <input id="audioUrl" type="url" placeholder="URL audio" />
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button id="loadUrlBtn">Load URL</button>
+        <button id="clearAudio">Clear</button>
+      </div>
+
+      <hr style="margin:12px 0;border-top:1px solid rgba(255,255,255,0.03)" />
+
+      <h3>Peta Realistis</h3>
+      <input id="googleKey" type="text" placeholder="Google Maps API key (optional)" style="width:100%;padding:8px;border-radius:6px" />
+      <button id="applyMapBtn">Terapkan</button>
+
+      <hr style="margin:12px 0;border-top:1px solid rgba(255,255,255,0.03)" />
+
+      <h3>AI Assistant</h3>
+      <div id="aiMessages" style="height:140px;overflow:auto;background:#071226;padding:8px;border-radius:6px;color:#dff6ff">AI siap.</div>
+      <input id="aiInput" type="text" placeholder="Tanya AI..." style="width:100%;padding:8px;border-radius:6px;margin-top:8px" />
+      <div style="display:flex;gap:8px;margin-top:8px">
+        <button id="aiAsk">Kirim</button>
+        <button id="aiClear">Bersihkan</button>
+      </div>
+
+    </aside>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script>
+    // Minimal JS to wire frontend with backend
+    // Map init (Leaflet)
+    const map = L.map('map', {zoomControl:true}).setView([0,0],2);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom:19}).addTo(map);
+    const marker = L.marker([0,0]).addTo(map);
+
+    function showResult(html){ document.getElementById('result').innerHTML = html; }
+    function showExtra(html){ document.getElementById('extra').innerHTML = html; }
+
+    async function fetchJson(url){ const r = await fetch(url); if(!r.ok) throw new Error('HTTP '+r.status); return r.json(); }
+
+    document.getElementById('btnMyIp').addEventListener('click', ()=> lookup());
+    document.getElementById('btnLookup').addEventListener('click', ()=> { const ip = document.getElementById('ipInput').value.trim(); lookup(ip); });
+
+    async function lookup(ip){
+      showResult('Mencari...'); showExtra('...');
+      try{
+        const target = ip ? `https://ipapi.co/${ip}/json/` : 'https://ipapi.co/json/';
+        const data = await fetchJson(target);
+        const lat = data.latitude || data.lat || (data.loc && data.loc.split(',')[0]) || 0;
+        const lon = data.longitude || data.lon || (data.loc && data.loc.split(',')[1]) || 0;
+        showResult(`<strong>IP</strong>: ${data.ip || ip || 'N/A'}<br><strong>Lokasi</strong>: ${data.city||''}, ${data.region||''}, ${data.country_name||''}`);
+        showExtra(`<strong>ISP</strong>: ${data.org||data.org||'—'}`);
+        map.setView([parseFloat(lat)||0, parseFloat(lon)||0], (lat==0 && lon==0)?2:12);
+        marker.setLatLng([parseFloat(lat)||0, parseFloat(lon)||0]);
+      }catch(e){ showResult('Gagal: '+e.message); }
+    }
+
+    // Audio controls
+    const audio = document.getElementById('audio');
+    document.getElementById('loadUrlBtn').addEventListener('click', ()=>{ const url = document.getElementById('audioUrl').value.trim(); if(!url) return alert('Masukkan URL'); audio.src = url; audio.play().catch(()=>{}); });
+    document.getElementById('audioFile').addEventListener('change', (e)=>{ const f = e.target.files[0]; if(!f) return; audio.src = URL.createObjectURL(f); audio.play().catch(()=>{}); });
+    document.getElementById('clearAudio').addEventListener('click', ()=>{ audio.pause(); audio.src=''; document.getElementById('audioUrl').value=''; document.getElementById('audioFile').value=''; });
+
+    // AI wiring: call backend /api/ai
+    document.getElementById('aiAsk').addEventListener('click', async ()=>{
+      const q = document.getElementById('aiInput').value.trim(); if(!q) return;
+      appendAI('User', q);
+      try{
+        const res = await fetch('/api/ai', {
+          method:'POST', headers:{'Content-Type':'application/json','x-client-token':'demo-client-1'},
+          body: JSON.stringify({ prompt: q })
+        });
+        const json = await res.json();
+        if(json && json.reply) appendAI('AI', json.reply);
+        else appendAI('AI', JSON.stringify(json));
+      }catch(e){ appendAI('AI', 'Gagal menghubungi server AI: '+e.message); }
+      document.getElementById('aiInput').value='';
+    });
+    document.getElementById('aiClear').addEventListener('click', ()=>{ document.getElementById('aiMessages').innerHTML=''; });
+    function appendAI(who, text){ const box = document.getElementById('aiMessages'); const div = document.createElement('div'); div.style.marginBottom='6px'; div.innerHTML = `<strong>${who}:</strong> <div>${text}</div>`; box.appendChild(div); box.scrollTop = box.scrollHeight; }
+  
+    // Apply map supplier (Google Maps) when user provides API key
+    document.getElementById('applyMapBtn').addEventListener('click', ()=> {
+      const key = document.getElementById('googleKey').value.trim();
+      if(!key) return alert('Masukkan Google Maps API key terlebih dahulu.');
+      // Dynamically load Google Maps JS API
+      if(window.google && window.google.maps) {
+        // already loaded - reinitialize
+        initGoogleMap(key);
+        return;
+      }
+      const s = document.createElement('script');
+      s.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&callback=__initGoogleMaps`;
+      s.defer = true;
+      s.async = true;
+      s.onerror = ()=> alert('Gagal memuat Google Maps. Periksa API key dan koneksi.');
+      window.__initGoogleMaps = function() { initGoogleMap(key); };
+      document.head.appendChild(s);
+    });
+
+    function initGoogleMap(apiKey) {
+      try {
+        document.getElementById('map').innerHTML = ''; // clear leaflet container
+        // create map container for google maps
+        const gmap = new google.maps.Map(document.getElementById('map'), { center: { lat: 0, lng: 0 }, zoom: 2 });
+        const gmarker = new google.maps.Marker({ position: { lat: 0, lng: 0 }, map: gmap });
+        // override lookup function to update google map if present
+        window.setGoogleLocation = (lat, lon, zoom=12) => {
+          gmap.setCenter({ lat: parseFloat(lat) || 0, lng: parseFloat(lon) || 0 });
+          gmap.setZoom(zoom);
+          gmarker.setPosition({ lat: parseFloat(lat) || 0, lng: parseFloat(lon) || 0 });
+        };
+        alert('Google Maps berhasil dimuat. Perhatikan biaya penggunaan API sesuai konfigurasi Google Cloud Anda.');
+      } catch (e) {
+        console.error('initGoogleMap error', e);
+        alert('Gagal inisialisasi Google Maps: ' + e.message);
+      }
+    }
+
+    // Modify lookup to also call setGoogleLocation if Google Maps is active
+    const orig_lookup = lookup;
+    lookup = async function(ip) {
+      await orig_lookup(ip);
+      try {
+        const txt = document.getElementById('result').innerText;
+        const coords = txt.match(/Koordinat:\s*([0-9.+-]+),\s*([0-9.+-]+)/) || txt.match(/Lokasi.*\n.*\n.*?/);
+        // Try to extract lat/lon using extra data if available
+        // Our frontend sets map using lat/lon variables; we will attempt to get them from result display:
+        const latElem = document.querySelector('#result'); // earlier we computed lat/lon; grab from map marker if possible
+        // If setGoogleLocation exists, try to use marker position from Leaflet marker (fallback)
+        if(window.setGoogleLocation) {
+          try {
+            // attempt to read marker coordinates from Leaflet if still existing
+            if (window.marker && typeof window.marker.getLatLng === 'function') {
+              const p = window.marker.getLatLng();
+              window.setGoogleLocation(p.lat, p.lng, 12);
+              return;
+            }
+          } catch (e) {
+            console.warn('Could not read leaflet marker', e);
+          }
+        }
+      } catch (e) { console.warn('post-lookup google map sync failed', e); }
+    };
+</script>
+</body>
+</html>

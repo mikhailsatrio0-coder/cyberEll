@@ -1,0 +1,14 @@
+version: '3.8'
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+      - ADMIN_TOKEN=change-me-admin-token
+      - MASTER_KEY=${MASTER_KEY}
+      - PROVIDER_API_BASE=https://api.openai.com/v1/chat/completions
+      - PROVIDER_MODEL=gpt-4o-mini
+    volumes:
+      - ./backend/data:/app/backend/data
